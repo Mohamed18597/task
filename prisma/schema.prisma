@@ -1,0 +1,249 @@
+// ═══════════════════════════════════════════════
+//  Mini Task AI — Production Database Schema
+//  SQLite for cPanel compatibility
+// ═══════════════════════════════════════════════
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ── Users & Auth ──
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  password      String?
+  image         String?
+  role          String    @default("user") // user, admin
+  plan          String    @default("free") // free, pro, business
+  planExpiresAt DateTime?
+  language      String    @default("en")
+  theme         String    @default("dark")
+  resetToken    String?
+  resetTokenExpiry DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  tasks          Task[]
+  projects       Project[]
+  comments       Comment[]
+  automations    Automation[]
+  analytics      Analytics?
+  notifications  Notification[]
+  subscriptions  Subscription[]
+  pageViews      PageView[]
+  chatConversations ChatConversation[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── Projects ──
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  color       String   @default("#7C3AED")
+  icon        String   @default("📁")
+  userId      String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks Task[]
+}
+
+// ── Tasks ──
+model Task {
+  id              String    @id @default(cuid())
+  title           String
+  description     String    @default("")
+  status          String    @default("todo")
+  priority        String    @default("medium")
+  dueDate         DateTime?
+  dueTime         String?
+  estimatedMin    Int?
+  actualMin       Int       @default(0)
+  progress        Int       @default(0)
+  isStarred       Boolean   @default(false)
+  isPinned        Boolean   @default(false)
+  tags            String    @default("[]")
+  energyType      String    @default("mental")
+  aiPriorityScore Int       @default(0)
+  aiComplexity    Int       @default(0)
+  recurrence      String?
+  projectId       String?
+  parentId        String?
+  userId          String
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  completedAt     DateTime?
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project      Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  parent       Task?         @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks     Task[]        @relation("Subtasks")
+  comments     Comment[]
+  timeSessions TimeSession[]
+  activityLog  ActivityLog[]
+}
+
+// ── Comments ──
+model Comment {
+  id        String   @id @default(cuid())
+  text      String
+  userId    String
+  taskId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+// ── Time Tracking ──
+model TimeSession {
+  id        String    @id @default(cuid())
+  startTime DateTime  @default(now())
+  endTime   DateTime?
+  duration  Int       @default(0)
+  taskId    String
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+// ── Activity Log ──
+model ActivityLog {
+  id        String   @id @default(cuid())
+  action    String
+  detail    String?
+  taskId    String
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+// ── Analytics ──
+model Analytics {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  dailyCompleted String   @default("{}")
+  dailyCreated   String   @default("{}")
+  streakDays     Int      @default(0)
+  lastActiveDate String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── Subscriptions ──
+model Subscription {
+  id          String    @id @default(cuid())
+  userId      String
+  plan        String    @default("free")
+  status      String    @default("active")
+  startDate   DateTime  @default(now())
+  endDate     DateTime?
+  stripeId    String?
+  amount      Float     @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── Notifications ──
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── Page Views (Analytics) ──
+model PageView {
+  id        String   @id @default(cuid())
+  userId    String
+  path      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ── Chat Conversations ──
+model ChatConversation {
+  id        String   @id @default(cuid())
+  title     String   @default("محادثة جديدة")
+  userId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+}
+
+model ChatMessage {
+  id             String   @id @default(cuid())
+  role           String   // user, assistant, system
+  content        String
+  actions        String   @default("[]") // JSON array of executed actions
+  conversationId String
+  createdAt      DateTime @default(now())
+
+  conversation ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  @@index([conversationId])
+}
+
+// ── Automations ──
+model Automation {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  trigger     String    // task_created, task_completed, task_overdue, daily, weekly, project_completed
+  conditions  String    @default("{}") // JSON: {priority, project, status}
+  actions     String    // JSON: [{type: "notify", ...}, {type: "create_task", ...}]
+  enabled     Boolean   @default(true)
+  lastRunAt   DateTime?
+  runCount    Int       @default(0)
+  userId      String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

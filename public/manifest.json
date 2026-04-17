@@ -1,0 +1,16 @@
+{
+  "name": "Mini Task AI",
+  "short_name": "MiniTask",
+  "description": "AI-powered task management system",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#05030F",
+  "theme_color": "#7C3AED",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
